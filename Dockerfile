@@ -1,4 +1,6 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
+# Bumped 3.11 → 3.12 for numpy 2.5 (requires Python ≥3.12); scipy moved to
+# 1.18 alongside it (scipy 1.11 is built against numpy 1.x).
 # Bumped 3.9 → 3.11 for markitdown (`/markitdown` endpoint, replaces the prior
 # `/docx-to-text` + `/pdf-to-text` pair). Markitdown requires Python ≥3.10
 # and pulls cleaner-than-LibreOffice text for DOCX/PPTX/XLSX plus pdfminer-

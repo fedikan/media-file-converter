@@ -83,7 +83,10 @@ class GuardTests(unittest.TestCase):
         conn = pool.ConnectionCls('cdn.example.test', 443)
         with mock.patch('urllib3.util.connection.create_connection', return_value=mock.MagicMock()) as dial, \
                 mock.patch.object(urllib3.connection, '_ssl_wrap_socket_and_match_hostname') as wrap:
-            wrap.return_value = mock.MagicMock(socket=mock.MagicMock(), is_verified=True, proxy_is_verified=None)
+            # A real _WrappedAndVerifiedSocket: newer urllib3 tuple-unpacks it,
+            # older releases read .socket / .is_verified — the NamedTuple serves both.
+            wrap.return_value = urllib3.connection._WrappedAndVerifiedSocket(
+                socket=mock.MagicMock(), is_verified=True)
             conn.connect()
         self.assertEqual(dial.call_args[0][0], ('203.0.113.7', 443))
         self.assertEqual(wrap.call_args.kwargs['server_hostname'], 'cdn.example.test')
