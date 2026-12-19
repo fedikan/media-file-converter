@@ -1031,6 +1031,30 @@ def compose_og_card():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/render-model-preview', methods=['POST'])
+def render_model_preview():
+    """Still render of a 3D model (GLB/glTF/OBJ/STL/PLY) at a 3/4 angle.
+
+    Body JSON: {"url": "<model url>", "size": 1024, "background": "transparent"|"brand"}
+    Returns: image/png. The URL is fetched through ssrf_guard.safe_get.
+    """
+    try:
+        from og.model_render import render_model_png
+        payload = request.get_json(silent=True) or {}
+        url = str(payload.get('url') or '')
+        if not url.startswith(('http://', 'https://')):
+            return jsonify({'error': 'url required'}), 400
+        size = max(256, min(int(payload.get('size') or 1024), 1536))
+        background = 'brand' if payload.get('background') == 'brand' else 'transparent'
+        png = render_model_png(url, size=size, background=background)
+        return send_file(io.BytesIO(png), mimetype='image/png', as_attachment=False, download_name='model.png')
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        app.logger.exception('render-model-preview failed')
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/health', methods=['GET'])
 def health_check():
     """Health check endpoint to verify the service is running properly"""

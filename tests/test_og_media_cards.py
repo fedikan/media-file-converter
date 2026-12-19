@@ -70,3 +70,44 @@ class MediaCardsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PageCardsAndModelRenderTest(unittest.TestCase):
+    def render(self, data):
+        return size_of(compose_card({"template": "marketing", "data": data}))
+
+    def test_every_variant_renders_1200x630(self):
+        from og import page_cards
+        tile = Image.new("RGB", (512, 512), (40, 90, 200))
+        with mock.patch.object(page_cards, "_tile_source", return_value=tile):
+            self.assertEqual(self.render({"variant": "montage", "title": "Create anything with AI", "subtitle": "301 models", "images": ["a", "b"]}), ((1200, 630), "WEBP"))
+        self.assertEqual(self.render({"variant": "montage", "title": "Нет картинок", "images": []}), ((1200, 630), "WEBP"))
+        self.assertEqual(self.render({"variant": "about", "title": "One studio for every AI model"}), ((1200, 630), "WEBP"))
+        self.assertEqual(self.render({"variant": "pricing", "title": "Тарифы", "plans": [{"name": "Junior", "price": "380 ₽", "per": "в месяц"}] * 5}), ((1200, 630), "WEBP"))
+        self.assertEqual(self.render({"variant": "calm", "title": "Terms of Service"}), ((1200, 630), "WEBP"))
+
+    def test_unknown_variant_keeps_the_classic_card(self):
+        from og import page_cards
+        self.assertIsNone(page_cards.render_page_card({"variant": "nope"}))
+        self.assertEqual(self.render({"variant": "nope", "title": "Classic"}), ((1200, 630), "WEBP"))
+
+    def test_model_still_from_a_mesh(self):
+        try:
+            import trimesh
+        except ImportError:
+            self.skipTest("trimesh not installed")
+        from og.model_render import render_model
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "box.glb")
+            trimesh.creation.box(extents=(1, 0.5, 2)).export(path)
+            img = render_model(path, size=300)
+            self.assertEqual(img.size, (300, 300))
+            self.assertIsNotNone(img.getchannel("A").getbbox())  # something was drawn
+
+    def test_3d_without_model_is_the_cube_card(self):
+        self.assertEqual(size_of(compose_card({"template": "media", "data": {"kind": "3d", "prompt": "3D logo"}})), ((1200, 630), "WEBP"))
+
+    def test_model_download_refuses_unknown_formats(self):
+        from og.model_render import download_model
+        with self.assertRaises(ValueError):
+            download_model("https://cdn.example/x.exe")

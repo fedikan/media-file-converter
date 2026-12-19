@@ -119,6 +119,35 @@ def _video_frame(url):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def _model_still(url):
+    """A 3/4 studio render of the model on the brand background, or None."""
+    try:
+        from .model_render import download_model, render_model
+        tmpdir, path = download_model(url)
+        try:
+            return render_model(path, size=900, background="brand").convert("RGB")
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+    except Exception:
+        return None
+
+
+def _cube_icon(size):
+    """Isometric cube in the accent colours: the 3D card when there is no model to show."""
+    tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    cx, cy, r = size / 2, size / 2, size * 0.36
+    top = [(cx, cy - r), (cx + r * 0.87, cy - r / 2), (cx, cy), (cx - r * 0.87, cy - r / 2)]
+    left = [(cx - r * 0.87, cy - r / 2), (cx, cy), (cx, cy + r), (cx - r * 0.87, cy + r / 2)]
+    right = [(cx, cy), (cx + r * 0.87, cy - r / 2), (cx + r * 0.87, cy + r / 2), (cx, cy + r)]
+    d.polygon(top, fill=c.ACCENT)
+    d.polygon(left, fill=c.MUTED_ACCENT)
+    d.polygon(right, fill=c.NODE_STROKE)
+    for poly in (top, left, right):
+        d.line(poly + [poly[0]], fill=(255, 255, 255, 90), width=max(2, size // 120))
+    return tile
+
+
 def _chip(img, x, y, text, dot=None, size=22, bg=c.CHIP_BG, fg=c.TEXT_PRIMARY):
     draw = ImageDraw.Draw(img)
     font = c.get_font(size, "bold")
@@ -219,6 +248,13 @@ def _visual_card(data, kind, visual, locale):
             if dur:
                 _pill(canvas, vx + v.width - 14, vy + v.height - 50, dur, anchor_right=True)
         col_x = pad + box_w + 44
+    elif kind == "3d":
+        panel = c.round_corners(Image.new("RGBA", (box_w - 80, box_h - 40), (*c.NODE_FILL, 255)), 28)
+        px, py = pad + 40, (H - panel.height) // 2
+        canvas.paste(panel, (px, py), panel)
+        cube = _cube_icon(min(panel.size) - 120)
+        canvas.alpha_composite(cube, (px + (panel.width - cube.width) // 2, py + (panel.height - cube.height) // 2))
+        col_x = pad + box_w + 44
     else:
         col_x = 80
     col_w = W - col_x - 56
@@ -315,6 +351,8 @@ def render_media_card(data: dict) -> bytes:
     visual = _fetch_image(data.get("image_url"))
     if visual is None and kind == "video":
         visual = _video_frame(data.get("video_url"))
+    if visual is None and kind == "3d" and data.get("model_url"):
+        visual = _model_still(data.get("model_url"))
     if visual is None and (data.get("excerpt") or "").strip():
         return _text_card(data, locale)
     return _visual_card(data, kind, visual, locale)
