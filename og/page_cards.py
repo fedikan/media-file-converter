@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from . import common as c
 from .media_cards import _fetch_image, _video_frame
+from .lucide import icon as lucide_icon
 
 W, H = 1200, 630
 
@@ -223,50 +224,11 @@ def render_pricing(data):
 
 # ---------------------------------------------------------------- calm cards
 
-def _glyph(kind, size):
-    """A large, clean line glyph (drawn at 4x and downsampled): help (lifebuoy),
-    document, shield, envelope, card. Accent strokes on transparent."""
-    S = size * 4
-    g = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(g)
-    w = int(S * 0.055)
-    acc, mut, white = (*c.ACCENT, 255), (*c.MUTED_ACCENT, 255), (235, 245, 243, 255)
-    m = S * 0.14
-    if kind == "help":
-        box = (m, m, S - m, S - m)
-        d.ellipse(box, outline=white, width=w)
-        inner = S * 0.34
-        d.ellipse((inner, inner, S - inner, S - inner), outline=white, width=w)
-        # Four accent bands between the rings.
-        for start in (20, 110, 200, 290):
-            d.arc((m + w / 2, m + w / 2, S - m - w / 2, S - m - w / 2), start, start + 50, fill=acc, width=int(S * 0.2) - w)
-        d.ellipse(box, outline=white, width=w)
-        d.ellipse((inner, inner, S - inner, S - inner), outline=white, width=w)
-    elif kind == "document":
-        x0, y0, x1, y1 = S * 0.24, S * 0.12, S * 0.76, S * 0.88
-        fold = S * 0.14
-        d.polygon([(x0, y0), (x1 - fold, y0), (x1, y0 + fold), (x1, y1), (x0, y1)], fill=(255, 255, 255, 18), outline=white, width=w)
-        d.line([(x1 - fold, y0), (x1 - fold, y0 + fold), (x1, y0 + fold)], fill=white, width=w, joint="curve")
-        for i, frac in enumerate((0.40, 0.52, 0.64, 0.76)):
-            y = S * frac
-            d.line([(x0 + S * 0.08, y), (x1 - S * (0.08 if i < 3 else 0.2), y)], fill=acc if i == 0 else mut, width=int(w * 0.8))
-    elif kind == "shield":
-        cx = S / 2
-        pts = [(cx, S * 0.1), (S * 0.8, S * 0.24), (S * 0.78, S * 0.52), (cx, S * 0.9), (S * 0.22, S * 0.52), (S * 0.2, S * 0.24)]
-        d.polygon(pts, fill=(255, 255, 255, 18), outline=white, width=w)
-        d.line([(S * 0.36, S * 0.5), (S * 0.47, S * 0.61), (S * 0.66, S * 0.38)], fill=acc, width=int(w * 1.3), joint="curve")
-    elif kind == "envelope":
-        x0, y0, x1, y1 = S * 0.12, S * 0.24, S * 0.88, S * 0.76
-        d.rounded_rectangle((x0, y0, x1, y1), radius=S * 0.06, fill=(255, 255, 255, 18), outline=white, width=w)
-        d.line([(x0 + w, y0 + w), (S / 2, S * 0.53), (x1 - w, y0 + w)], fill=acc, width=w, joint="curve")
-    elif kind == "card":
-        x0, y0, x1, y1 = S * 0.1, S * 0.26, S * 0.9, S * 0.74
-        d.rounded_rectangle((x0, y0, x1, y1), radius=S * 0.06, fill=(255, 255, 255, 18), outline=white, width=w)
-        d.rectangle((x0 + w / 2, S * 0.36, x1 - w / 2, S * 0.44), fill=acc)
-        d.rounded_rectangle((S * 0.18, S * 0.54, S * 0.34, S * 0.64), radius=S * 0.02, fill=mut)
-    else:
-        return None
-    return g.resize((size, size), Image.LANCZOS)
+# Calm-card icon key → the site's Lucide icon (og/assets/lucide/).
+CALM_ICONS = {
+    "help": "life-buoy", "document": "file-text", "shield": "shield-check",
+    "cookie": "cookie", "envelope": "mail", "card": "credit-card",
+}
 
 
 def _dot_grid(canvas, x0, y0, x1, y1, step=34, r=2, alpha=38):
@@ -299,9 +261,10 @@ def render_calm(data):
     ImageDraw.Draw(panel).rounded_rectangle((0, 0, tile - 1, tile - 1), radius=64,
                                              fill=(*c.NODE_FILL, 230), outline=(*c.NODE_STROKE, 255), width=3)
     canvas.alpha_composite(panel, (tx, ty))
-    glyph = _glyph(str(data.get("icon") or "document"), 230)
-    if glyph is not None:
-        canvas.alpha_composite(glyph, (tx + (tile - 230) // 2, ty + (tile - 230) // 2))
+    name = CALM_ICONS.get(str(data.get("icon") or ""), "file-text")
+    isz = 196
+    glyph = lucide_icon(name, isz, c.ACCENT)
+    canvas.alpha_composite(glyph, (tx + (tile - isz) // 2, ty + (tile - isz) // 2))
     # Text block, vertically centred in the left column.
     d = ImageDraw.Draw(canvas)
     col_x, col_w = 80, tx - 80 - 60

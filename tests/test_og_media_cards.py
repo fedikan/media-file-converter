@@ -111,3 +111,29 @@ class PageCardsAndModelRenderTest(unittest.TestCase):
         from og.model_render import download_model
         with self.assertRaises(ValueError):
             download_model("https://cdn.example/x.exe")
+
+
+class LucideIconsTest(unittest.TestCase):
+    def test_every_vendored_icon_renders(self):
+        from og import lucide
+        names = [f[:-4] for f in os.listdir(lucide.ICON_DIR) if f.endswith(".svg")]
+        self.assertGreaterEqual(len(names), 13)
+        for name in names:
+            img = lucide.icon(name, 96, (76, 221, 206))
+            self.assertEqual(img.size, (96, 96))
+            self.assertIsNotNone(img.getchannel("A").getbbox(), name)
+
+    def test_arc_flags_without_separators_and_dots(self):
+        from og.lucide import path_polylines, _arc_numbers
+        self.assertEqual(_arc_numbers("2 2 0 011 2"), [2, 2, 0, 0, 1, 1, 2])
+        polys = path_polylines("M6 22a2 2 0 0 1-2-2V4z")
+        self.assertTrue(polys[0][1])                       # closed by z
+        end = polys[0][0][-1]
+        self.assertAlmostEqual(end[0], 6)
+        dot = path_polylines("M12 12v.01")[0][0]
+        self.assertEqual(len(dot), 2)
+
+    def test_license_is_vendored(self):
+        from og import lucide
+        with open(os.path.join(lucide.ICON_DIR, "LICENSE"), encoding="utf-8") as f:
+            self.assertIn("ISC License", f.read())
