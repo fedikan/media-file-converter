@@ -15,6 +15,7 @@ import shutil
 import time
 import requests
 from ssrf_guard import safe_get, is_reference_container, SAFE_MEDIA_EXTENSIONS  # SSRF-safe fetch + media input checks
+from video_norm import concat_pair_vf, concat_n_vf  # concat filters (square pixels, see module)
 register_heif_opener()
 
 app = Flask(__name__)
@@ -1326,7 +1327,9 @@ def concat_videos():
                 video_args = {
                     'vcodec': vcodec,
                     'pix_fmt': 'yuv420p',
-                    's': f"{target_specs['width']}x{target_specs['height']}",
+                    # A scale filter (not `-s`) so setsar=1 can follow it:
+                    # clips with different SAR made the concat filter fail.
+                    'vf': concat_pair_vf(target_specs['width'], target_specs['height']),
                     'r': target_specs['fps'],
                     'movflags': 'faststart',
                     'video_bitrate': video_bitrate,
@@ -1545,8 +1548,7 @@ def concat_n_videos():
         normalized = []
         for i, p in enumerate(local_paths):
             out_i = os.path.join(temp_dir, f'norm{i}.mp4')
-            vf = (f'scale={width}:{height}:force_original_aspect_ratio=decrease,'
-                  f'pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,fps={fps}')
+            vf = concat_n_vf(width, height, fps)
             cmd = ['ffmpeg', '-y', '-i', p]
             if any_audio and infos[i]['audio'] is None:
                 # Inject silence so every normalized clip has an audio stream —
