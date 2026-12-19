@@ -568,4 +568,10 @@ def compose_card(data: dict) -> bytes:
         return render_canvas_card(payload)
     if template == "marketing":
         return render_marketing_card(payload)
+    if template == "media":
+        from .media_cards import render_media_card
+        return render_media_card(payload)
+    if template == "invite":
+        from .media_cards import render_invite_card
+        return render_invite_card(payload)
     raise ValueError(f"Unknown OG card template: {template!r}")
