@@ -33,6 +33,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from ssrf_guard import safe_get, is_reference_container
 from . import common as c
+from .lucide import icon as lucide_icon
 from .i18n import T, DEFAULT_LOCALE
 
 W, H = 1200, 630
@@ -51,6 +52,10 @@ LABELS = {
     "invite.editor": {"en": "as an editor", "ru": "как редактора"},
     "invite.viewer": {"en": "as a viewer", "ru": "как зрителя"},
 }
+
+
+# The site's Lucide icon per result kind (og/assets/lucide/).
+KIND_ICON = {"image": "image", "video": "video", "3d": "box", "audio": "audio-lines", "text": "file-text", "agent": "bot"}
 
 
 def L(key, locale):
@@ -132,49 +137,40 @@ def _model_still(url):
         return None
 
 
-def _cube_icon(size):
-    """Isometric cube in the accent colours: the 3D card when there is no model to show."""
-    tile = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(tile)
-    cx, cy, r = size / 2, size / 2, size * 0.36
-    top = [(cx, cy - r), (cx + r * 0.87, cy - r / 2), (cx, cy), (cx - r * 0.87, cy - r / 2)]
-    left = [(cx - r * 0.87, cy - r / 2), (cx, cy), (cx, cy + r), (cx - r * 0.87, cy + r / 2)]
-    right = [(cx, cy), (cx + r * 0.87, cy - r / 2), (cx + r * 0.87, cy + r / 2), (cx, cy + r)]
-    d.polygon(top, fill=c.ACCENT)
-    d.polygon(left, fill=c.MUTED_ACCENT)
-    d.polygon(right, fill=c.NODE_STROKE)
-    for poly in (top, left, right):
-        d.line(poly + [poly[0]], fill=(255, 255, 255, 90), width=max(2, size // 120))
-    return tile
-
-
-def _chip(img, x, y, text, dot=None, size=22, bg=c.CHIP_BG, fg=c.TEXT_PRIMARY):
+def _chip(img, x, y, text, dot=None, size=22, bg=c.CHIP_BG, fg=c.TEXT_PRIMARY, icon=None):
+    """Pill chip; `icon` (a Lucide name) leads the text in the accent colour, else an accent dot."""
     draw = ImageDraw.Draw(img)
     font = c.get_font(size, "bold")
     asc, desc = font.getmetrics()
     th = asc + desc
     tw = draw.textlength(text, font=font)
     pad_x, pad_y, r = 18, 9, 5
-    lead = (r * 2 + 10) if dot else 0
+    isz = int(th * 0.95)
+    lead = (isz + 10) if icon else ((r * 2 + 10) if dot else 0)
     w, h = int(pad_x * 2 + lead + tw), th + pad_y * 2
     draw.rounded_rectangle((x, y, x + w, y + h), radius=h // 2, fill=bg, outline=c.NODE_STROKE, width=1)
-    if dot:
+    if icon:
+        glyph = lucide_icon(icon, isz, c.ACCENT)
+        img.alpha_composite(glyph, (int(x + pad_x - 2), int(y + (h - isz) / 2)))
+    elif dot:
         cy = y + h // 2
         draw.ellipse((x + pad_x, cy - r, x + pad_x + 2 * r, cy + r), fill=dot)
-    draw.text((x + pad_x + lead, y + pad_y), text, fill=fg, font=font)
+    ImageDraw.Draw(img).text((x + pad_x + lead, y + pad_y), text, fill=fg, font=font)
     return x + w, y + h
 
 
 def _chips_row(img, x, y, items, max_x):
     """Chips left→right, wrapping to a new row when they don't fit."""
     cx, cy, row_h = x, y, 0
-    for text, dot in items:
+    for item in items:
+        text, dot = item[0], item[1]
+        icon = item[2] if len(item) > 2 else None
         if not text:
             continue
-        probe = ImageDraw.Draw(img).textlength(text, font=c.get_font(22, "bold")) + 60
+        probe = ImageDraw.Draw(img).textlength(text, font=c.get_font(22, "bold")) + 70
         if cx > x and cx + probe > max_x:
             cx, cy = x, cy + row_h + 10
-        ex, ey = _chip(img, cx, cy, text, dot=dot)
+        ex, ey = _chip(img, cx, cy, text, dot=dot, icon=icon)
         row_h = max(row_h, ey - cy)
         cx = ex + 10
     return cy + row_h
@@ -194,9 +190,11 @@ def _play_badge(img, cx, cy, r=46):
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 0, 0, 150), outline=(255, 255, 255, 230), width=3)
-    s = r * 0.42
-    d.polygon([(cx - s * 0.7, cy - s), (cx - s * 0.7, cy + s), (cx + s, cy)], fill=(255, 255, 255, 240))
     img.alpha_composite(layer)
+    # Lucide `play`, filled, nudged right to look optically centred.
+    isz = int(r * 1.05)
+    glyph = lucide_icon("play", isz, c.WHITE, fill=c.WHITE)
+    img.alpha_composite(glyph, (int(cx - isz / 2 + r * 0.08), int(cy - isz / 2)))
 
 
 def _pill(img, x, y, text, size=22, anchor_right=False):
@@ -252,8 +250,9 @@ def _visual_card(data, kind, visual, locale):
         panel = c.round_corners(Image.new("RGBA", (box_w - 80, box_h - 40), (*c.NODE_FILL, 255)), 28)
         px, py = pad + 40, (H - panel.height) // 2
         canvas.paste(panel, (px, py), panel)
-        cube = _cube_icon(min(panel.size) - 120)
-        canvas.alpha_composite(cube, (px + (panel.width - cube.width) // 2, py + (panel.height - cube.height) // 2))
+        isz = min(panel.size) - 200
+        cube = lucide_icon("box", isz, c.ACCENT)
+        canvas.alpha_composite(cube, (px + (panel.width - isz) // 2, py + (panel.height - isz) // 2))
         col_x = pad + box_w + 44
     else:
         col_x = 80
@@ -261,7 +260,7 @@ def _visual_card(data, kind, visual, locale):
     kind_label = L("kind.agent", locale) if data.get("is_agent_run") else L(f"kind.{kind}", locale)
     dur = fmt_duration(data.get("duration")) if kind in ("video", "audio") else ""
     y = _chips_row(canvas, col_x, 70, [
-        (f"{kind_label} · {dur}" if dur else kind_label, c.ACCENT),
+        (f"{kind_label} · {dur}" if dur else kind_label, c.ACCENT, KIND_ICON["agent" if data.get("is_agent_run") else kind]),
         ((data.get("model_label") or "").strip(), None),
     ], col_x + col_w)
     user = (data.get("username") or "").strip()
@@ -297,7 +296,7 @@ def _audio_card(data, locale):
     dur = fmt_duration(data.get("duration"))
     kind_label = L("kind.agent", locale) if data.get("is_agent_run") else L("kind.audio", locale)
     y = _chips_row(canvas, x, 64, [
-        (f"{kind_label} · {dur}" if dur else kind_label, c.ACCENT),
+        (f"{kind_label} · {dur}" if dur else kind_label, c.ACCENT, KIND_ICON["agent" if data.get("is_agent_run") else "audio"]),
         ((data.get("model_label") or "").strip(), None),
         (f"@{data['username'].strip()}" if (data.get("username") or "").strip() else "", None),
     ], x + wcol)
@@ -307,9 +306,9 @@ def _audio_card(data, locale):
     r = 44
     d = ImageDraw.Draw(canvas)
     d.ellipse((x, wave_y + 60 - r, x + 2 * r, wave_y + 60 + r), fill=c.ACCENT)
-    s = r * 0.42
-    cx, cy = x + r + 4, wave_y + 60
-    d.polygon([(cx - s * 0.7, cy - s), (cx - s * 0.7, cy + s), (cx + s, cy)], fill=c.BG_BOTTOM)
+    isz = int(r * 1.0)
+    glyph = lucide_icon("play", isz, c.BG_BOTTOM, fill=c.BG_BOTTOM)
+    canvas.alpha_composite(glyph, (int(x + r - isz / 2 + r * 0.08), int(wave_y + 60 - isz / 2)))
     _waveform(canvas, data.get("peaks"), x + 2 * r + 36, wave_y, wcol - 2 * r - 36, 120)
     return _finish(canvas)
 
@@ -319,7 +318,7 @@ def _text_card(data, locale):
     x, wcol = 80, W - 160
     kind_label = L("kind.agent", locale) if data.get("is_agent_run") else L("kind.text", locale)
     y = _chips_row(canvas, x, 60, [
-        (kind_label, c.ACCENT),
+        (kind_label, c.ACCENT, KIND_ICON["agent" if data.get("is_agent_run") else "text"]),
         ((data.get("model_label") or "").strip(), None),
         (f"@{data['username'].strip()}" if (data.get("username") or "").strip() else "", None),
     ], x + wcol)
@@ -327,14 +326,17 @@ def _text_card(data, locale):
     excerpt = (data.get("excerpt") or "").strip()
     if excerpt:
         top = y + 26
-        bottom = H - 110
+        # The panel fits its text (a one-line reply is not a big empty box).
+        max_lines = max(1, (H - 110 - top - 40) // 40)
+        probe = ImageDraw.Draw(canvas)
+        n_lines = min(max_lines, len(c.wrap_text(probe, excerpt.replace("\n", " "), c.get_font(28, "regular"), wcol - 60)))
+        bottom = top + 44 + n_lines * 40
         panel = Image.new("RGBA", (wcol, bottom - top), (0, 0, 0, 0))
         ImageDraw.Draw(panel).rounded_rectangle((0, 0, wcol, bottom - top), radius=18,
                                                  fill=(255, 255, 255, 14), outline=(255, 255, 255, 30))
         canvas.alpha_composite(panel, (x, top))
         ImageDraw.Draw(canvas).rounded_rectangle((x, top, x + 6, bottom), radius=3, fill=c.ACCENT)
-        lines = max(1, (bottom - top - 40) // 40)
-        _text(canvas, excerpt, x + 32, top + 22, wcol - 60, 28, 40, lines, weight="regular", fill=c.TEXT_SECONDARY)
+        _text(canvas, excerpt, x + 32, top + 22, wcol - 60, 28, 40, n_lines, weight="regular", fill=c.TEXT_SECONDARY)
     return _finish(canvas)
 
 
@@ -426,10 +428,12 @@ def render_invite_card(data: dict) -> bytes:
     label = L("invite.join", locale)
     font = c.get_font(30, "bold")
     tw = d.textlength(label, font=font)
-    pw, ph = int(tw + 72), 66
+    isz = 34
+    pw, ph = int(tw + 72 + isz + 12), 66
     py = min(max(y + 34, 400), H - ph - 110)
     d = ImageDraw.Draw(canvas)
     d.rounded_rectangle((col_x, py, col_x + pw, py + ph), radius=ph // 2, fill=c.ACCENT)
+    canvas.alpha_composite(lucide_icon("user-plus", isz, c.BG_BOTTOM), (col_x + 32, py + (ph - isz) // 2))
     asc, desc = font.getmetrics()
-    d.text((col_x + 36, py + (ph - asc - desc) // 2), label, fill=c.BG_BOTTOM, font=font)
+    ImageDraw.Draw(canvas).text((col_x + 32 + isz + 12, py + (ph - asc - desc) // 2), label, fill=c.BG_BOTTOM, font=font)
     return _finish(canvas)
