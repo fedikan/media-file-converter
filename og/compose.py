@@ -129,15 +129,8 @@ def render_generation_card(data: dict) -> bytes:
         canvas.paste(ring, (thumb_x - 2, thumb_y - 2), ring)
         canvas.paste(thumb_rounded, (thumb_x, thumb_y), thumb_rounded)
 
-    # --- Bottom-left brand badge, flush with the thumbnail's bottom edge.
-    # Replaces the baked-in image watermark — the hero is now the optimised
-    # (un-watermarked) file, so we reintroduce the Ropewalk mark here in a
-    # controlled way and align it with the image's bottom line.
-    c.paste_brand_badge(
-        canvas,
-        x=thumb_x + 18,
-        bottom_y=thumb_y + thumb_size - 18,
-    )
+    # One brand mark per card: the wordmark bottom-right (a badge on the
+    # thumbnail as well read as a doubled logo).
 
     # --- Right text column ---
     col_x = thumb_x + thumb_size + 56
@@ -245,12 +238,14 @@ def render_model_card(data: dict) -> bytes:
         icon_rounded = c.round_corners(icon_cover, 32)
         canvas.paste(icon_rounded, (icon_x, icon_y), icon_rounded)
     else:
-        # Final fallback: Ropewalk logo tinted teal, centred in the frame.
-        logo = c.load_logo(int(icon_size * 0.55), tint=c.ACCENT)
-        if logo is not None:
-            lx = icon_x + (icon_size - logo.width) // 2
-            ly = icon_y + (icon_size - logo.height) // 2
-            canvas.paste(logo, (lx, ly), logo)
+        # Final fallback: the model's initials (the Ropewalk logo here doubled
+        # the wordmark bottom-right).
+        letters = "".join(w[0] for w in (name or "M").split()[:2]).upper() or "M"
+        mfont = c.get_font(int(icon_size * 0.38), "bold")
+        mdraw = ImageDraw.Draw(canvas)
+        tw = mdraw.textlength(letters, font=mfont)
+        asc, desc = mfont.getmetrics()
+        mdraw.text((icon_x + (icon_size - tw) / 2, icon_y + (icon_size - asc - desc) / 2), letters, fill=c.ACCENT, font=mfont)
 
     # Right column — text block, vertically centered against the icon.
     col_x = icon_x + icon_size + 72
