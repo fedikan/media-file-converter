@@ -8,10 +8,10 @@ scipy==1.11.1
 # background_url). Headless OpenCV: no GUI is used (no imshow/highgui), and it
 # drops the X11/Qt libraries.
 Pillow==11.3.0
-pillow-heif==1.1.1
+pillow-heif==1.8.1
 opencv-python-headless==4.11.0.86
 gunicorn==21.2.0
-requests==2.31.0
+requests==2.34.2
 # 3D model loading for /render-model-preview (og/model_render.py); pure Python + numpy.
 trimesh==4.5.3
 # Document → markdown text. Microsoft's markitdown handles PDF, DOCX, DOC,
@@ -21,7 +21,7 @@ trimesh==4.5.3
 # client is wired in, so image/audio modes (which require an API key) are
 # silently skipped — callers should keep using `/pdf-to-pages` + image-
 # specific endpoints for those.
-markitdown[all]>=0.1.0
+markitdown[all]>=0.1.8
 # pdf2image is kept ONLY for `/pdf-to-pages` per-page raster output. Markitdown
 # does not rasterize PDFs (it converts the text layer to markdown only).
 # Shells out to poppler-utils (installed in the Dockerfile).
