@@ -31,4 +31,6 @@ CONTAINER=converter-smoke-test BASE_URL=http://127.0.0.1:5999 ./tests/smoke.sh
 - `/concat-n` — URL-based N-video concat (normalize → concat demuxer). The older pairwise multipart `/concat` remains.
 - `/collage`, `/video-to-gif`, `/extract-first-frame` (`timestampSec` optional), `/extract-last-frame`.
 - `/transform-video`, `/transform-audio` — re-encode/downscale/trim; `start_sec` (input-side `-ss`) skips the head of the file and `max_duration` caps what follows; transform-audio also extracts audio from video (`-vn`). Skipping into a track is `start_sec` here — `audioDelayMs` on `/merge-audio` is the opposite (it inserts leading silence).
+- `/render-model-preview` — still PNG of a GLB/glTF/OBJ/STL/PLY at a 3/4 angle with studio light (`og/model_render.py`: trimesh + numpy + Pillow, no GPU/browser); Ropewalk stores it as the 3D file's `previewUrl`.
+- `/compose-og-card` templates: `generation`, `model`, `canvas`, `marketing` (+ `variant` montage/about/pricing/calm, `og/page_cards.py`), `media` (per result type, `og/media_cards.py`), `invite`.
 - All caller-supplied URLs go through `ssrf_guard.safe_get` — never bypass it.
