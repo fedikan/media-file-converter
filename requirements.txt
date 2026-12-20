@@ -9,7 +9,7 @@ scipy==1.18.1
 # (CVE-2023-4863 heap overflow, reachable through image uploads and the OG
 # background_url). Headless OpenCV: no GUI is used (no imshow/highgui), and it
 # drops the X11/Qt libraries.
-Pillow==11.3.0
+Pillow==13.0.0
 pillow-heif==1.8.1
 opencv-python-headless==4.11.0.86
 gunicorn==26.2.0
