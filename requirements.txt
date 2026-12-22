@@ -1,5 +1,8 @@
-Flask==2.3.3
-Werkzeug>=3.0,<3.1
+Flask==3.1.3
+# Flask 3.1 needs Werkzeug >= 3.1. Floor 3.1.8: 3.1.0-3.1.7 reject Host headers
+# with underscores (our Docker name aiphoria_audio_converter) with 400 "Host is
+# not trusted"; 3.1.8 treats them as an empty host again (tests/test_docker_host.py).
+Werkzeug>=3.1.8,<3.2
 ffmpeg-python==0.2.0
 # numpy 2.5 needs Python ≥3.12 (Dockerfile base image); scipy ≥1.13 is the
 # first line built against numpy 2.
