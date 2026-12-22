@@ -22,6 +22,8 @@ docker run -d --name converter-smoke-test -e CONVERTER_ALLOW_LOCAL_PATHS=1 -p 12
 CONTAINER=converter-smoke-test BASE_URL=http://127.0.0.1:5999 ./tests/smoke.sh
 ```
 
+`tests/test_documents.py` — document routes (`python -m unittest tests.test_documents`, needs pango; easiest inside the built image).
+
 `tests/test_app_upload.py` — image stack + upload cap (needs requirements.txt; markitdown is lazy-imported): Pillow's libwebp ≥ 1.3.2 and OpenCV ≥ 4.8.1 (CVE-2023-4863 — never pin Pillow/OpenCV back below that), WebP/HEIF/OpenCV round trips, `/convert-image`, and the 413 from `MAX_CONTENT_LENGTH` (`CONVERTER_MAX_CONTENT_MB`, default 512 — just above the host nginx 500M upload cap that bounds back's forwarded uploads; raise it, don't remove it, if a caller needs more).
 
 ## Key routes (agent-facing)
@@ -34,4 +36,6 @@ CONTAINER=converter-smoke-test BASE_URL=http://127.0.0.1:5999 ./tests/smoke.sh
 - `/render-model-preview` — still PNG of a GLB/glTF/OBJ/STL/PLY at a 3/4 angle with studio light (`og/model_render.py`: trimesh + numpy + Pillow, no GPU/browser); Ropewalk stores it as the 3D file's `previewUrl`.
 - `/compose-og-card` templates: `generation`, `model`, `canvas`, `marketing` (+ `variant` montage/about/pricing/calm, `og/page_cards.py`), `media` (per result type, `og/media_cards.py`), `invite`.
 - OG card icons are Lucide (the site's icon set): official SVGs from `lucide-static` at the front's pinned version (0.577.0) vendored in `og/assets/lucide/` with Lucide's ISC `LICENSE`, drawn by `og/lucide.py` (path/arc flattening, 2px-on-24 round stroke, supersampled). Add a new icon by copying its SVG from the same version.
+- `/render-document` (`{ html, previewPages? }` → PDF, page count, cover and contact-sheet JPEGs, layout `problems`, `imagesFailed`), `/create-xlsx` (workbook spec → formulas, charts, dropdowns; format in `documents/sheets.py`), `/extract-images` (`{ url }` → pictures inside a PDF / DOCX / PPTX / XLSX). Code in `documents/`; every job runs in a child process (`documents/worker.py`, 90 s, `DOCUMENT_MEMORY_MB` default 1400) so a bad page cannot take a gunicorn worker down. WeasyPrint has no JavaScript.
+- Document fonts: `documents/fonts` (OFL, all with Cyrillic, static weights made by `scripts/fetch_fonts.py`), linked into the system fonts by the Dockerfile. An emoji font must not be named in a font stack: it also draws the digits, so `render.py` strips it.
 - All caller-supplied URLs go through `ssrf_guard.safe_get` — never bypass it.

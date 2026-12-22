@@ -16,9 +16,11 @@ import time
 import requests
 from ssrf_guard import safe_get, is_reference_container, SAFE_MEDIA_EXTENSIONS  # SSRF-safe fetch + media input checks
 from video_norm import concat_pair_vf, concat_n_vf  # concat filters (square pixels, see module)
+from documents.routes import bp as documents_bp  # PDF / Excel building, pictures out of files
 register_heif_opener()
 
 app = Flask(__name__)
+app.register_blueprint(documents_bp)
 
 # Request body cap (Werkzeug answers 413 before a route reads the body). The
 # largest legit caller is a user upload forwarded by ropewalk-back
