@@ -31,3 +31,8 @@ markitdown[all]>=0.1.8
 # does not rasterize PDFs (it converts the text layer to markdown only).
 # Shells out to poppler-utils (installed in the Dockerfile).
 pdf2image>=1.17.0
+# Document files for Ropewalk (documents/): HTML -> PDF (needs pango, see the Dockerfile), Excel with
+# formulas and charts, and page previews / pictures out of a PDF. All permissive licences.
+weasyprint==70.0
+XlsxWriter==3.3.7
+pypdfium2==5.16.0

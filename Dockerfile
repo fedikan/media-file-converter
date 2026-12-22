@@ -18,7 +18,9 @@ RUN apt-get update && \
         libswscale-dev \
         libswresample-dev \
         libpostproc-dev \
-        poppler-utils && \
+        poppler-utils \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
+        fontconfig fonts-liberation fonts-noto-core fonts-noto-color-emoji fonts-wqy-microhei && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -40,13 +42,16 @@ COPY ssrf_guard.py /app/
 COPY video_norm.py /app/
 COPY ropewalk-watermark.png /app/
 COPY og/ /app/og/
+COPY documents/ /app/documents/
+# The vendored document fonts become system fonts (WeasyPrint picks faces through fontconfig).
+RUN ln -s /app/documents/fonts /usr/share/fonts/truetype/ropewalk && fc-cache -f
 # Note: Add watermark file (ropewalk-watermark.png) if needed for watermark functionality
 
 # Fail the BUILD if the app can't be imported — a module missing from the COPY
 # list above (or a missing dependency) otherwise only surfaces as a gunicorn
 # crash-loop after deploy (2026-06-11: ssrf_guard.py outage took down all
 # upload conversion in prod).
-RUN python -c "import app, og.compose"
+RUN python -c "import app, og.compose, weasyprint, xlsxwriter, pypdfium2"
 
 # Create a non-root user for security
 RUN useradd --create-home --shell /bin/bash app && \
