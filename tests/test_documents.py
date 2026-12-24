@@ -7,6 +7,7 @@ import subprocess
 import sys
 import unittest
 import zipfile
+from unittest import mock
 
 from PIL import Image
 
@@ -76,6 +77,50 @@ class Render(unittest.TestCase):
 
     def test_too_many_pages_is_refused(self):
         self.assertIn('limit', render(PAGE + '<p style="break-before:page">x</p>' * 200)['error'])
+
+
+class PictureLinks(unittest.TestCase):
+    """Runs in this process, so that the download can be replaced."""
+    SIGNED = 'https://cdn.example.com/private/a.png?X-Amz-Algorithm=A&X-Amz-Signature=B'
+
+    def render(self, html, *served):
+        from documents import render as module
+        asked = []
+
+        def safe_get(url, **_):
+            asked.append(url)
+            response = mock.MagicMock()
+            response.__enter__.return_value = response
+            if url in served:
+                response.headers = {'content-type': 'image/png'}
+                response.iter_content.return_value = [base64.b64decode(picture())]
+            else:
+                response.raise_for_status.side_effect = ValueError('403 Forbidden')
+            return response
+
+        with mock.patch.object(module, 'safe_get', safe_get):
+            return module.render({'html': PAGE + html}), asked
+
+    def test_escaped_signed_link_is_loaded_once(self):
+        link = self.SIGNED.replace('&', '&amp;')
+        for html in (f'<img src="{link}">', f'<div style="height:50mm;background:url({link})">x</div>'):
+            with self.subTest(html=html):
+                r, asked = self.render(html, self.SIGNED)
+                self.assertEqual((r['imagesLoaded'], r['imagesFailed'], asked), (1, [], [self.SIGNED]))
+
+    def test_bare_ampersands_are_kept(self):
+        link = 'https://cdn.example.com/a.png?x=1&copy=2'
+        r, asked = self.render(f'<img src="{link}">', link)
+        self.assertEqual((r['imagesLoaded'], r['imagesFailed'], asked), (1, [], [link]))
+
+    def test_link_the_page_does_not_use_is_not_a_lost_picture(self):
+        r, _ = self.render(f'<!-- <img src="https://cdn.example.com/old.png"> --><img src="{self.SIGNED}">', self.SIGNED)
+        self.assertEqual((r['imagesLoaded'], r['imagesFailed']), (1, []))
+
+    def test_lost_picture_is_reported_once(self):
+        r, asked = self.render(f'<img src="{self.SIGNED.replace("&", "&amp;")}">')
+        self.assertEqual([i['url'] for i in r['imagesFailed']], [self.SIGNED])
+        self.assertEqual(asked, [self.SIGNED])
 
 
 def _inflate(zlib, data):
