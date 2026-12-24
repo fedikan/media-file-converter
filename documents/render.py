@@ -7,6 +7,7 @@ WeasyPrint has no JavaScript. Every URL in the page (pictures, stylesheets) goes
 file: and every other scheme is refused.
 """
 import base64
+import html as html_entities
 import io
 import re
 import time
@@ -30,6 +31,7 @@ MAX_IMAGE_EDGE = 2200  # sharp at full A4 width, keeps the PDF small
 FONT_HOSTS = re.compile(r'^https?://(fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net)/', re.I)
 IMG_SRC = re.compile(r'''<img\b[^>]*?\ssrc\s*=\s*["'](https?://[^"']+)["']''', re.I)
 CSS_URL = re.compile(r'''url\(\s*["']?(https?://[^"')]+)["']?\s*\)''', re.I)
+ENTITY = re.compile(r'&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);', re.I)  # with its semicolon: "?a=1&copy=2" is a plain link
 
 # An emoji font named in a font stack also takes over the digits ("2 0 2 6"): emoji are found without naming it.
 EMOJI_FONT = re.compile(r'''\s*,?\s*(["']?)(?:Noto Color Emoji|Apple Color Emoji|Segoe UI Emoji|Segoe UI Symbol|Twemoji Mozilla|EmojiOne Color)\1''', re.I)
@@ -42,12 +44,21 @@ img, svg { max-width: 100%; }
 '''
 
 
+def _page_links(html):
+    """Links written in the page, as the renderer will ask for them: a signed link has &amp; between its parameters."""
+    return [ENTITY.sub(lambda m: html_entities.unescape(m.group()), u) for u in IMG_SRC.findall(html) + CSS_URL.findall(html)]
+
+
 class PageFetcher:
-    """Downloads (three at a time: each phone photo is ~40 MB decoded; once per URL) and remembers what failed."""
+    """Downloads (three at a time: each phone photo is ~40 MB decoded; once per URL) and remembers what failed.
+
+    prefetch() guesses the links from the text of the page, so only what fetch() was asked for counts as lost.
+    """
 
     def __init__(self):
         self.cache = {}
         self.failed = {}
+        self.lost = {}
         self.total = 0
 
     def prefetch(self, urls):
@@ -83,11 +94,12 @@ class PageFetcher:
         if FONT_HOSTS.match(url):
             return b'', 'text/css'
         if not re.match(r'^https?://', url, re.I):
-            self.failed[url[:200]] = 'only https links and chat asset ids can be used'
+            self.lost[url[:200]] = 'only https links and chat asset ids can be used'
             raise ValueError('scheme not allowed')
         self._download(url)
         if url not in self.cache:
-            raise ValueError(self.failed.get(url, 'not available'))
+            self.lost[url] = self.failed.get(url, 'not available')
+            raise ValueError(self.lost[url])
         return self.cache[url]
 
 
@@ -231,7 +243,7 @@ def render(spec):
 
     html = EMOJI_FONT.sub('', html)
     fetcher = PageFetcher()
-    fetcher.prefetch(IMG_SRC.findall(html) + CSS_URL.findall(html))
+    fetcher.prefetch(_page_links(html))
     fonts = FontConfiguration()
     document = HTML(string=html, url_fetcher=_weasy_fetcher(fetcher), base_url='about:blank').render(
         stylesheets=[CSS(string=BASE_CSS, font_config=fonts)],
@@ -264,5 +276,5 @@ def render(spec):
         'sheetPages': len(large),
         'problems': problems,
         'imagesLoaded': sum(1 for _, m in fetcher.cache.values() if m.startswith('image/')),
-        'imagesFailed': [{'url': u[:300], 'reason': r} for u, r in fetcher.failed.items()],
+        'imagesFailed': [{'url': u[:300], 'reason': r} for u, r in fetcher.lost.items()],
     }
