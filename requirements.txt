@@ -18,7 +18,7 @@ opencv-python-headless==4.11.0.86
 gunicorn==26.2.0
 requests==2.34.2
 # 3D model loading for /render-model-preview (og/model_render.py); pure Python + numpy.
-trimesh==4.5.3
+trimesh==5.2.6
 # Document → markdown text. Microsoft's markitdown handles PDF, DOCX, DOC,
 # PPTX, XLSX, HTML, EPUB, CSV, JSON, XML, TXT, .msg, ZIP archives and more
 # in one library. Requires Python ≥3.10 — we bumped the base image to
