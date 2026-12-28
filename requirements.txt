@@ -15,7 +15,7 @@ scipy==1.18.1
 Pillow==13.0.0
 pillow-heif==1.8.1
 opencv-python-headless==4.11.0.86
-gunicorn==26.2.0
+gunicorn==27.0.1
 requests==2.34.2
 # 3D model loading for /render-model-preview (og/model_render.py); pure Python + numpy.
 trimesh==4.5.3
